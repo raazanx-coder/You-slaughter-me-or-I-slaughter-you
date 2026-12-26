@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LOVE BATTLE 💗</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(145deg,#190b25,#39143e 55%,#70234c);color:#fff;min-height:100vh;display:grid;place-items:center;padding:18px}
+main{width:min(680px,100%);background:#ffffff12;border:1px solid #ffffff30;border-radius:28px;padding:24px;box-shadow:0 20px 70px #0005;backdrop-filter:blur(10px)}
+h1{text-align:center;font-size:clamp(30px,7vw,48px);margin:4px 0;color:#ffd5e8}p.sub{text-align:center;color:#f7cfe1;margin-top:0}
+h2{margin:8px 0 16px}.panel{background:#ffffff12;border-radius:20px;padding:18px;margin:14px 0}
+input,button{font:inherit;border-radius:14px;padding:13px 15px;border:0;width:100%;margin:6px 0}
+input{background:#fff;color:#241326}button{background:#ffb6d3;color:#35102b;font-weight:800;cursor:pointer}button.alt{background:#fff2f8;color:#421631}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choice{background:#fff2f8;color:#421631;padding:15px;border-radius:14px;text-align:center;font-weight:800;cursor:pointer}
+.choice.selected{outline:3px solid #ffb6d3;background:#ffd5e8}.muted{color:#f1c7dc;font-size:14px}.hidden{display:none!important}.big{font-size:28px;text-align:center;font-weight:900;letter-spacing:4px}.question{font-size:23px;font-weight:800;text-align:center;line-height:1.5}.status{text-align:center;color:#ffe2ef;min-height:24px}.scores{display:flex;justify-content:space-around;text-align:center;gap:8px}.scores b{font-size:24px}.tag{display:inline-block;background:#ffffff20;padding:6px 12px;border-radius:30px}
+footer{text-align:center;font-size:12px;color:#e8bad0;margin-top:18px}
+</style>
+</head>
+<body><main>
+<h1>LOVE BATTLE 💗</h1><p class="sub">مين يعرف الثاني أكثر؟ · تشكيلة منوعة</p>
+<section id="setup">
+ <div class="panel">
+  <h2>1) اختاري شخصيتك</h2>
+  <div class="choices"><div class="choice" data-name="رزان" onclick="pick('رزان')">🌷 رزان</div><div class="choice" data-name="متعب" onclick="pick('متعب')">🖤 متعب</div></div>
+ </div>
+ <div class="panel">
+  <h2>2) ادخلي اللعبة</h2>
+  <button onclick="createRoom()">إنشاء غرفة جديدة</button>
+  <p class="muted">أو اكتبي رمز الغرفة اللي أرسله لك اللاعب الثاني</p>
+  <input id="roomCode" placeholder="رمز الغرفة" maxlength="6" style="text-transform:uppercase">
+  <button class="alt" onclick="joinRoom()">دخول الغرفة</button>
+ </div>
+</section>
+<section id="lobby" class="hidden">
+ <div class="panel"><div class="muted">رمز الغرفة — أرسليه للاعب الثاني</div><div class="big" id="codeDisplay">------</div><button class="alt" onclick="copyCode()">نسخ الرمز</button></div>
+ <div class="panel"><h2>اللاعبون</h2><div id="players"></div><p class="status" id="lobbyStatus">بانتظار اللاعب الثاني...</p><button id="startBtn" onclick="startGame()" class="hidden">ابدؤوا التحدي 💘</button></div>
+</section>
+<section id="game" class="hidden">
+ <div class="scores"><div><span id="name0">رزان</span><br><b id="score0">0</b></div><div><span id="name1">متعب</span><br><b id="score1">0</b></div></div>
+ <p class="status" id="roundInfo"></p>
+ <div class="panel"><div class="question" id="question">السؤال يظهر هنا</div><div id="answers" class="choices"></div><p class="status" id="answerStatus"></p></div>
+ <button id="nextBtn" onclick="nextQuestion()" class="hidden">السؤال التالي ←</button>
+ <button class="alt" onclick="leaveRoom()">الخروج للصفحة الرئيسية</button>
+</section>
+<section id="result" class="hidden">
+ <div class="panel"><h2 style="text-align:center">🏆 انتهت المواجهة!</h2><div class="question" id="winner"></div><div class="scores"><div>رزان<br><b id="final0">0</b></div><div>متعب<br><b id="final1">0</b></div></div><button onclick="leaveRoom()">العبوا من جديد</button></div>
+</section>
+<p class="status" id="globalStatus"></p><footer>LOVE BATTLE · لعبة خاصة بينكم 💗</footer>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDhttzP2uCaIbLGJW6bZLEQoP603WQuOf0",
+  authDomain: "slaughtered-or-slaughtered.firebaseapp.com",
+  databaseURL: "https://slaughtered-or-slaughtered-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "slaughtered-or-slaughtered",
+  storageBucket: "slaughtered-or-slaughtered.firebasestorage.app",
+  messagingSenderId: "311088558029",
+  appId: "1:311088558029:web:1e91e915e54c3727b69e84",
+  measurementId: "G-3BY9SPFM1P"
+};
+
+const questions = [
+  // الأسئلة الأصلية
+  ["مين يبدأ الصلح غالباً؟",["رزان","متعب"]],
+  ["مين يشتاق أسرع؟",["رزان","متعب"]],
+  ["مين أكثر عناداً؟",["رزان","متعب"]],
+  ["مين يحب المكالمات الطويلة؟",["رزان","متعب"]],
+  ["مين يضحك الثاني أكثر؟",["رزان","متعب"]],
+  ["مين يزعل من كلمة صغيرة؟",["رزان","متعب"]],
+  ["مين أحنّ وقت التعب؟",["رزان","متعب"]],
+  ["مين يخطط للمستقبل أكثر؟",["رزان","متعب"]],
+  ["مين يتأخر في الرد؟",["رزان","متعب"]],
+  ["مين يحب المفاجآت أكثر؟",["رزان","متعب"]],
+  ["مين يغار أكثر؟",["رزان","متعب"]],
+  ["مين يصالح بطريقة ألطف؟",["رزان","متعب"]],
+  ["مين يتذكر التفاصيل الصغيرة؟",["رزان","متعب"]],
+  ["مين يختار المطعم؟",["رزان","متعب"]],
+  ["مين ينام أول في المكالمة؟",["رزان","متعب"]],
+  ["مين يحب الدلع أكثر؟",["رزان","متعب"]],
+  ["مين يعتذر أول؟",["رزان","متعب"]],
+  ["مين أكثر رومانسية؟",["رزان","متعب"]],
+  ["مين يضحك وقت الجد؟",["رزان","متعب"]],
+  ["مين يحب السفر أكثر؟",["رزان","متعب"]],
+  ["إيش أكثر شيء يفرّح رزان؟",["اهتمام متعب","هدية"]],
+  ["إيش أكثر شيء يفرّح متعب؟",["كلام حلو","وقت مع رزان"]],
+  ["موعد مثالي لكم؟",["عشاء هادي","مغامرة"]],
+  ["أجمل وقت للكلام؟",["الصباح","الليل"]],
+  ["لو عندكم إجازة؟",["البحر","السفر"]],
+  ["مين يختار الفيلم؟",["رزان","متعب"]],
+  ["مين أكثر تنظيماً؟",["رزان","متعب"]],
+  ["مين يحب الصور أكثر؟",["رزان","متعب"]],
+  ["مين ينسى وين حط أغراضه؟",["رزان","متعب"]],
+  ["مين يحب القهوة أكثر؟",["رزان","متعب"]],
+  ["مين أكثر حساسية؟",["رزان","متعب"]],
+  ["مين يحب الهدايا المفاجئة؟",["رزان","متعب"]],
+  ["مين يبدأ الكلام بعد الزعل؟",["رزان","متعب"]],
+  ["مين يطوّل في اختيار اللبس؟",["رزان","متعب"]],
+  ["مين يحب البحر؟",["رزان","متعب"]],
+  ["مين أكثر جرأة؟",["رزان","متعب"]],
+  ["مين يحب الهدوء؟",["رزان","متعب"]],
+  ["مين يرسل رسائل أطول؟",["رزان","متعب"]],
+  ["مين يضحك على نكتته؟",["رزان","متعب"]],
+  ["مين يتأثر بالأغاني؟",["رزان","متعب"]],
+  ["مين يحب الأطفال أكثر؟",["رزان","متعب"]],
+  ["مين يصور الأكل؟",["رزان","متعب"]],
+  ["مين يخطط للطلعات؟",["رزان","متعب"]],
+  ["مين يحب الشتاء؟",["رزان","متعب"]],
+  ["مين يحب الصيف؟",["رزان","متعب"]],
+  ["مين يختار أسماء الأطفال؟",["رزان","متعب"]],
+  ["مين يحب الكلام الحلو؟",["رزان","متعب"]],
+  ["مين يطلب رأي الثاني؟",["رزان","متعب"]],
+  ["مين يلاحظ تغير المزاج؟",["رزان","متعب"]],
+  ["مين يحب الجلسات العائلية؟",["رزان","متعب"]],
+  ["مين أكثر هدوءاً وقت المشكلة؟",["رزان","متعب"]],
+  ["مين يضحك الثاني وهو معصب؟",["رزان","متعب"]],
+  ["مين يحب المفاجآت الصغيرة؟",["رزان","متعب"]],
+  ["مين يختار الأغاني؟",["رزان","متعب"]],
+  ["مين يحب يحتفظ بالذكريات؟",["رزان","متعب"]],
+  ["مين يرسل صباح الخير؟",["رزان","متعب"]],
+  ["مين يقول تصبح على خير أول؟",["رزان","متعب"]],
+  ["مين يحب الهدايا العملية؟",["رزان","متعب"]],
+  ["مين يحب الكلام أكثر من الكتابة؟",["رزان","متعب"]],
+  ["مين أكثر فضولاً؟",["رزان","متعب"]],
+  ["مين يضحك بسرعة؟",["رزان","متعب"]],
+  ["مين يحب الأكل الحار؟",["رزان","متعب"]],
+  ["مين يختار وجهة السفر؟",["رزان","متعب"]],
+  ["مين يحب التسوق أكثر؟",["رزان","متعب"]],
+  ["مين يتذكر التواريخ؟",["رزان","متعب"]],
+  ["مين يحب الاحتفال بالمناسبات؟",["رزان","متعب"]],
+  ["مين يحتاج وقت عشان يروق؟",["رزان","متعب"]],
+  ["مين يرسل إيموجيات أكثر؟",["رزان","متعب"]],
+  ["مين يحب المكالمات بالفيديو؟",["رزان","متعب"]],
+  ["مين أكثر حماساً للتجارب الجديدة؟",["رزان","متعب"]],
+  ["مين يختار الحلى؟",["رزان","متعب"]],
+  ["مين يحب السهر؟",["رزان","متعب"]],
+  ["مين يصحى بدري؟",["رزان","متعب"]],
+  ["مين يبالغ في وصف القصة؟",["رزان","متعب"]],
+  ["مين يشتري شيء بدون تخطيط؟",["رزان","متعب"]],
+  ["مين يحب الحيوانات؟",["رزان","متعب"]],
+  ["مين يحب الأفلام الكوميدية؟",["رزان","متعب"]],
+  ["مين يحب الألعاب أكثر؟",["رزان","متعب"]],
+  ["مين يتوتر قبل المواعيد؟",["رزان","متعب"]],
+  ["مين يحب يختار كل شيء بنفسه؟",["رزان","متعب"]],
+  ["مين يعتني بالثاني إذا مرض؟",["رزان","متعب"]],
+  ["مين يحب الرسائل الصوتية؟",["رزان","متعب"]],
+  ["مين يتذكر أول لقاء؟",["رزان","متعب"]],
+  ["مين يحب يحتفل بالإنجازات؟",["رزان","متعب"]],
+  ["مين يحب الورد؟",["رزان","متعب"]],
+  ["مين أكثر صبر؟",["رزان","متعب"]],
+  ["مين يحب يتكلم عن المستقبل؟",["رزان","متعب"]],
+  ["مين يضحك بصوت أعلى؟",["رزان","متعب"]],
+  ["مين يحب يجرب مطاعم جديدة؟",["رزان","متعب"]],
+  ["مين يختار الهدية بعناية؟",["رزان","متعب"]],
+  ["مين ينام متأخر؟",["رزان","متعب"]],
+  ["مين يرسل صور يومه؟",["رزان","متعب"]],
+  ["مين يحب المفاجآت الرومانسية؟",["رزان","متعب"]],
+  ["مين يتأثر بالكلام؟",["رزان","متعب"]],
+  ["مين يخطط لكل التفاصيل؟",["رزان","متعب"]],
+  ["مين يحب المغامرات؟",["رزان","متعب"]],
+  ["مين يحب الجلسة في البيت؟",["رزان","متعب"]],
+  ["مين يقول أحبك أكثر؟",["رزان","متعب"]],
+  ["مين يلاحظ التفاصيل؟",["رزان","متعب"]],
+  ["مين يحب يطمن على الثاني؟",["رزان","متعب"]],
+  ["مين يختار مكان الموعد؟",["رزان","متعب"]],
+  ["مين يحب الصور القديمة؟",["رزان","متعب"]],
+  ["مين أكثر حنية؟",["رزان","متعب"]],
+  ["مين يعتبر الثاني وطنه؟",["رزان","متعب"]],
+
+  // ⚔️ أسئلة حروب وتاريخ عسكري
+  ["⚔️ أي حرب أشهر في التاريخ؟",["الحرب العالمية الثانية","حرب طروادة"]],
+  ["⚔️ مين قائد عسكري تحسون خطته أذكى؟",["خالد بن الوليد","نابليون"]],
+  ["⚔️ في معركة، مين يهاجم أول؟",["متعب","رزان"]],
+  ["⚔️ مين يصمد في الحصار أطول؟",["متعب","رزان"]],
+  ["⚔️ أي سلاح تاريخي أرهب؟",["السيف","القوس والنشاب"]],
+  ["⚔️ الحرب الباردة كانت بين مين ومين؟",["أمريكا والاتحاد السوفيتي","بريطانيا وألمانيا"]],
+  ["⚔️ لو دخلتوا حرب إلكترونية، مين القائد؟",["متعب","رزان"]],
+  ["⚔️ أي جبهة أصعب في التاريخ؟",["الجبهة الشرقية","المحيط الهادئ"]],
+  ["⚔️ مين يفاوض وقت الأزمات أحسن؟",["رزان","متعب"]],
+  ["⚔️ أي تحالف عسكري أشهر؟",["الناتو","حلف وارسو"]],
+
+  // 🏛️ أسئلة سياسية ودبلوماسية
+  ["🏛️ مين يصلح يكون وزير خارجية بينكم؟",["رزان","متعب"]],
+  ["🏛️ أسرع طريقة لحل خلاف سياسي؟",["مفاوضات سرية","قمة مفتوحة"]],
+  ["🏛️ مين يلقي خطاب أقوى قدام الناس؟",["متعب","رزان"]],
+  ["🏛️ في الانتخابات، مين يجمع أصوات أكثر؟",["رزان","متعب"]],
+  ["🏛️ مين يعطي قرارات حاسمة بدون تردد؟",["متعب","رزان"]],
+  ["🏛️ وش أخطر سلاح في السياسة؟",["الإعلام","المال"]],
+  ["🏛️ لو صرتوا مجلس إدارة، مين يترأس الجلسة؟",["رزان","متعب"]],
+  ["🏛️ مين يحفظ أسرار الدولة أكثر؟",["متعب","رزان"]],
+  ["🏛️ نظام الحكم الأفضل للهدوء؟",["لامركزي مرن","حزم واضح"]],
+  ["🏛️ مين يتوقع ردود الفعل السياسية صح؟",["متعب","رزان"]],
+
+  // 💄 أسئلة ميكب وجمال
+  ["💄 وش يثبت الميكب أكثر؟",["الباودر","السبراي المثبت"]],
+  ["💄 مين يختار درجة الروج أسرع؟",["رزان","متعب"]],
+  ["💄 لوك يومي ولا سهرة ثقيلة؟",["ناعم يومي","سهرة جريئة"]],
+  ["💄 مين ينقد على خط الآيلاينر لو مو متساوي؟",["رزان","متعب"]],
+  ["💄 أهم خطوة قبل الميكب؟",["الترطيب","الواقي الشمسي"]],
+  ["💄 إيش يناسب أكثر في الطلعات؟",["قلوس وبلشر","روج أحمر"]],
+  ["💄 مين يضيع الفرش والاسفنجات أكثر؟",["رزان","متعب"]],
+  ["💄 الكونسيلر الفاتح ولا الأقرب للون البشرة؟",["أفتح بدرجة","نفس الدرجة"]],
+  ["💄 مين تخلص ميكبها في 5 دقائق لو تأخرت؟",["رزان","متعب"]],
+  ["💄 وش أكثر شيء يبرز العيون؟",["المسكارا","الكحل"]],
+
+  // 🎲 تشكيلة إضافية (كورة، تقنية، أكل، مواقف)
+  ["⚽ لو مباراة ديربي، مين يرفع الضغط أكثر؟",["متعب","رزان"]],
+  ["⚽ متعة المباراة ولا النتيجة؟",["النتيجة","المتعة"]],
+  ["🚀 أسرع في حل مشكلة تقنية؟",["متعب","رزان"]],
+  ["📱 مين بطارية جواله دايم 3%؟",["رزان","متعب"]],
+  ["🍕 وجبة نص الليل المعتمدة؟",["برجر","بيتزا"]],
+  ["☕ القهوة المفضلة للتركيز؟",["إسبريسو/أمريكانو","لاتيه/سبانش"]],
+  ["🎬 مين يحرق نهاية المسلسل بالغلط؟",["متعب","رزان"]],
+  ["🚗 مين يعصب من الزحمة أسرع؟",["متعب","رزان"]],
+  ["🎁 مين يغلف الهدية أجمل؟",["رزان","متعب"]],
+  ["🧠 لو تحدي معلومات عامة، مين يفوز؟",["متعب","رزان"]]
+];
+
+let db,uid,me,roomId,roomRef,roomData,unsubscribe=null;
+function status(t){document.getElementById('globalStatus').textContent=t||''}
+function show(id){['setup','lobby','game','result'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id))}
+function pick(n){me=n;document.querySelectorAll('.choice[data-name]').forEach(e=>e.classList.toggle('selected',e.dataset.name===n))}
+function configReady(){return firebaseConfig.apiKey!=="PASTE_API_KEY" && firebaseConfig.projectId!=="PASTE_PROJECT_ID"}
+async function init(){
+  if(!configReady()){status('أضيفي بيانات Firebase في الكود أولاً');return false}
+  try{
+    if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+    if(!firebase.auth().currentUser)await firebase.auth().signInAnonymously();
+    uid=firebase.auth().currentUser.uid;
+    db=firebase.database();
+    return true;
+  }catch(e){status('تعذر الاتصال: '+e.message);return false}
+}
+async function createRoom(){if(!me){status('اختاري شخصيتك أولاً');return}if(!await init())return;roomId=Math.random().toString(36).slice(2,8).toUpperCase();roomRef=db.ref('rooms/'+roomId);await roomRef.set({host:uid,players:{[uid]:{name:me,score:0}},status:'waiting',questionIndex:0,answers:{}});watchRoom();show('lobby')}
+async function joinRoom(){if(!me){status('اختاري شخصيتك أولاً');return}if(!await init())return;roomId=document.getElementById('roomCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(roomId)){status('اكتبي رمزاً من 6 خانات');return}roomRef=db.ref('rooms/'+roomId);const snap=await roomRef.get();if(!snap.exists()){status('الغرفة غير موجودة');return}const d=snap.val();if(d.players&&Object.keys(d.players).length>=2&&!d.players[uid]){status('الغرفة مكتملة');return}if(!(d.players&&d.players[uid]))await roomRef.child('players/'+uid).set({name:me,score:0});watchRoom();show(d.status==='playing'?'game':'lobby')}
+function watchRoom(){if(unsubscribe&&roomRef)roomRef.off('value',unsubscribe);unsubscribe=snap=>{if(!snap.exists()){status('انتهت الغرفة');return}roomData=snap.val();renderRoom()};roomRef.on('value',unsubscribe)}
+function renderRoom(){if(!roomData)return;const players=Object.entries(roomData.players||{});document.getElementById('codeDisplay').textContent=roomId;document.getElementById('players').innerHTML=players.map(([id,p])=>'<p>💗 '+p.name+(id===roomData.host?' <span class="tag">منشئ الغرفة</span>':'')+'</p>').join('');document.getElementById('lobbyStatus').textContent=players.length===2?'اكتمل اللاعبان! جاهزين؟':'بانتظار اللاعب الثاني...';document.getElementById('startBtn').classList.toggle('hidden',!(uid===roomData.host&&players.length===2));if(roomData.status==='playing'){show('game');renderGame()}if(roomData.status==='finished'){show('result');renderResult()}}
+async function copyCode(){try{await navigator.clipboard.writeText(roomId);status('تم نسخ الرمز')}catch(e){status('انسخي الرمز يدوياً: '+roomId)}}
+async function startGame(){if(uid!==roomData.host)return;const shuffled=[...questions].sort(()=>Math.random()-.5).slice(0,25);await roomRef.update({status:'playing',deck:shuffled,questionIndex:0,answers:{}})}
+function renderGame(){const i=roomData.questionIndex||0,deck=roomData.deck||[];if(i>=deck.length){if(uid===roomData.host)roomRef.update({status:'finished'});return}const q=deck[i];document.getElementById('question').textContent=q[0];document.getElementById('roundInfo').textContent=`السؤال ${i+1} من ${deck.length}`;const ps=Object.entries(roomData.players||{});ps.forEach(([id,p],idx)=>{document.getElementById('name'+idx).textContent=p.name;document.getElementById('score'+idx).textContent=p.score||0});const answered=(roomData.answers||{})[uid];const box=document.getElementById('answers');box.innerHTML='';q[1].forEach(a=>{const b=document.createElement('button');b.className='alt';b.textContent=a;b.disabled=!!answered;b.onclick=()=>answer(a);box.appendChild(b)});const count=Object.keys(roomData.answers||{}).length;document.getElementById('answerStatus').textContent=answered?'تم تسجيل إجابتك 💗':`بانتظار إجابتك · ${count}/2 أجابوا`;document.getElementById('nextBtn').classList.toggle('hidden',!(uid===roomData.host&&count===2))}
+async function answer(a){if((roomData.answers||{})[uid])return;await roomRef.child('answers/'+uid).set(a)}
+async function nextQuestion(){if(uid!==roomData.host||Object.keys(roomData.answers||{}).length<2)return;const vals=Object.values(roomData.answers);const updates={};if(vals[0]===vals[1]){const players=roomData.players;Object.keys(players).forEach(id=>updates['players/'+id+'/score']=(players[id].score||0)+1)}await roomRef.update({...updates,questionIndex:(roomData.questionIndex||0)+1,answers:{}})}
+function renderResult(){const ps=Object.values(roomData.players||{});document.getElementById('final0').textContent=ps[0]?.score||0;document.getElementById('final1').textContent=ps[1]?.score||0;let w='تعادل! قلوبكم متفاهمة 💗';if(ps[0]?.score>ps[1]?.score)w='الفائز: '+ps[0].name+' 👑';if(ps[1]?.score>ps[0]?.score)w='الفائز: '+ps[1].name+' 👑';document.getElementById('winner').textContent=w}
+async function leaveRoom(){if(roomRef&&uid){await roomRef.child('players/'+uid).remove().catch(()=>{});if(unsubscribe)roomRef.off('value',unsubscribe)}roomId=null;roomRef=null;roomData=null;show('setup');status('')}
+</script></body></html>
